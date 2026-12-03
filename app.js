@@ -31,9 +31,135 @@ const STORAGE = {
 const root = document.getElementById('app');
 const toastElement = document.getElementById('toast');
 const installButton = document.getElementById('installButton');
+const soundButton = document.getElementById('soundButton');
 let timerInterval = null;
 let toastTimeout = null;
 let deferredInstallPrompt = null;
+
+// Áudio sintetizado com Web Audio API: não depende de arquivos externos.
+const SOUND_STORAGE_KEY = 'edms_sound_preferences_v1';
+const soundPrefs = safeRead(SOUND_STORAGE_KEY, { enabled: true, volume: 0.28 });
+let audioContext = null;
+let masterGain = null;
+let audioUnlocked = false;
+let openingTimer = null;
+let openingStep = 0;
+
+function saveSoundPrefs() { safeWrite(SOUND_STORAGE_KEY, soundPrefs); }
+function updateSoundUI() {
+  if (soundButton) {
+    const ready = audioUnlocked && soundPrefs.enabled;
+    soundButton.classList.toggle('is-on', ready);
+    soundButton.setAttribute('aria-pressed', ready ? 'true' : 'false');
+    soundButton.textContent = ready ? '♫ Som ativado' : '♫ Ativar som';
+    soundButton.setAttribute('aria-label', ready ? 'Desativar música e efeitos sonoros' : 'Ativar música e efeitos sonoros');
+  }
+  const volume = document.getElementById('soundVolume');
+  const volumeValue = document.getElementById('soundVolumeValue');
+  if (volume) volume.value = String(Math.round((soundPrefs.volume ?? 0.28) * 100));
+  if (volumeValue) volumeValue.textContent = `${Math.round((soundPrefs.volume ?? 0.28) * 100)}%`;
+}
+function ensureAudioGraph() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return null;
+  if (!audioContext) {
+    audioContext = new AudioContextClass();
+    masterGain = audioContext.createGain();
+    masterGain.gain.value = Math.max(0, Math.min(1, Number(soundPrefs.volume ?? 0.28)));
+    masterGain.connect(audioContext.destination);
+  }
+  return audioContext;
+}
+async function unlockAudio() {
+  const ctx = ensureAudioGraph();
+  if (!ctx) return false;
+  try {
+    if (ctx.state === 'suspended') await ctx.resume();
+    audioUnlocked = ctx.state === 'running';
+    return audioUnlocked;
+  } catch (_) { return false; }
+}
+function playTone(frequency, duration, options = {}) {
+  if (!soundPrefs.enabled || !audioUnlocked || !audioContext || !masterGain) return;
+  const ctx = audioContext;
+  const when = options.when ?? ctx.currentTime + 0.015;
+  const osc = ctx.createOscillator();
+  const envelope = ctx.createGain();
+  osc.type = options.type || 'sine';
+  osc.frequency.setValueAtTime(frequency, when);
+  if (options.endFrequency) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, options.endFrequency), when + duration);
+  }
+  const peak = Math.max(0.0001, options.level ?? 0.16);
+  envelope.gain.setValueAtTime(0.0001, when);
+  envelope.gain.exponentialRampToValueAtTime(peak, when + Math.min(0.035, duration * 0.2));
+  envelope.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+  osc.connect(envelope);
+  envelope.connect(masterGain);
+  osc.start(when);
+  osc.stop(when + duration + 0.025);
+  osc.onended = () => { try { osc.disconnect(); envelope.disconnect(); } catch (_) {} };
+}
+function stopOpeningMusic() {
+  if (openingTimer !== null) {
+    clearInterval(openingTimer);
+    openingTimer = null;
+  }
+}
+function startOpeningMusic() {
+  if (!soundPrefs.enabled || !audioUnlocked || state.view !== 'home' || openingTimer !== null) return;
+  // Tema eletrônico curto, suave e cíclico para a tela inicial.
+  const melody = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.00, 783.99,
+                  523.25, 659.25, 783.99, 987.77, 880.00, 783.99, 659.25, 587.33];
+  const bass = [130.81, 146.83, 174.61, 196.00];
+  const tick = () => {
+    if (state.view !== 'home' || !soundPrefs.enabled || !audioUnlocked) { stopOpeningMusic(); return; }
+    const now = audioContext.currentTime + 0.02;
+    const note = melody[openingStep % melody.length];
+    playTone(note, 0.34, { when: now, level: 0.075, type: 'sine' });
+    playTone(note * 2, 0.23, { when: now + 0.035, level: 0.018, type: 'triangle' });
+    if (openingStep % 4 === 0) {
+      const bassNote = bass[Math.floor(openingStep / 4) % bass.length];
+      playTone(bassNote, 0.78, { when: now, level: 0.052, type: 'triangle' });
+    }
+    openingStep = (openingStep + 1) % melody.length;
+  };
+  tick();
+  openingTimer = setInterval(tick, 430);
+}
+function playAnswerSound(isCorrect) {
+  if (!soundPrefs.enabled || !audioUnlocked) return;
+  const now = audioContext.currentTime + 0.01;
+  if (isCorrect) {
+    playTone(659.25, 0.16, { when: now, level: 0.20, type: 'sine' });
+    playTone(880.00, 0.22, { when: now + 0.12, level: 0.17, type: 'sine' });
+  } else {
+    playTone(220.00, 0.24, { when: now, level: 0.15, type: 'triangle', endFrequency: 165.00 });
+    playTone(155.56, 0.28, { when: now + 0.13, level: 0.12, type: 'sawtooth', endFrequency: 130.81 });
+  }
+}
+function playResultSound(correctCount) {
+  if (!soundPrefs.enabled || !audioUnlocked) return;
+  const percentage = Math.round(correctCount / TOTAL_QUESTIONS * 100);
+  const now = audioContext.currentTime + 0.08;
+  if (percentage < 50) {
+    // Vinheta descendente e discreta: incentivo à revisão, sem tom agressivo.
+    [392.00, 349.23, 311.13, 261.63].forEach((frequency, i) =>
+      playTone(frequency, 0.42, { when: now + i * 0.23, level: 0.13, type: 'triangle' }));
+  } else if (percentage <= 70) {
+    // Pequena fanfarra de reconhecimento (50% também entra nesta faixa).
+    [[523.25, 0], [659.25, 0.18], [783.99, 0.38], [659.25, 0.62]].forEach(([frequency, delay]) =>
+      playTone(frequency, 0.30, { when: now + delay, level: 0.15, type: 'sine' }));
+    playTone(523.25, 0.65, { when: now + 0.64, level: 0.09, type: 'triangle' });
+  } else {
+    // Vinheta festiva com arpejo ascendente e acorde final.
+    [[523.25, 0], [659.25, 0.12], [783.99, 0.24], [1046.50, 0.36],
+     [783.99, 0.58], [1046.50, 0.72], [1318.51, 0.88]].forEach(([frequency, delay]) =>
+      playTone(frequency, 0.34, { when: now + delay, level: 0.17, type: 'sine' }));
+    [523.25, 659.25, 783.99].forEach(frequency =>
+      playTone(frequency, 0.95, { when: now + 1.10, level: 0.055, type: 'triangle' }));
+  }
+}
 
 function safeRead(key, fallback) {
   try {
@@ -224,6 +350,7 @@ function finishAttempt(expired = false) {
   state.result = result;
   state.view = 'result';
   render();
+  playResultSound(result.correctCount);
   if (expired) showToast('Tempo encerrado. A prova foi finalizada automaticamente.');
 }
 
@@ -241,6 +368,18 @@ function renderHome() {
         <div class="stat-chip"><strong>10,00</strong><small>nota máxima</small></div>
         <div class="stat-chip"><strong>60 min</strong><small>tempo de prova</small></div>
       </div>
+    </section>
+    <section class="panel sound-settings" aria-label="Configurações de áudio">
+      <div>
+        <div class="eyebrow">Experiência sonora</div>
+        <h2>Trilha de abertura e efeitos</h2>
+        <p>A música ambiente acompanha o menu inicial. Os efeitos sinalizam respostas e o resultado da avaliação.</p>
+      </div>
+      <div class="sound-volume">
+        <label for="soundVolume"><span>Volume geral</span><strong id="soundVolumeValue">${Math.round((soundPrefs.volume ?? 0.28) * 100)}%</strong></label>
+        <input id="soundVolume" type="range" min="0" max="100" step="5" value="${Math.round((soundPrefs.volume ?? 0.28) * 100)}" aria-label="Volume dos sons">
+      </div>
+      <p class="sound-hint">Toque em <strong>♫ Ativar som</strong> no alto da tela para liberar o áudio. Por segurança, navegadores móveis exigem uma interação antes de iniciar música. A trilha para automaticamente quando a prova começa.</p>
     </section>
     <div class="home-grid">
       <section class="panel">
@@ -383,7 +522,8 @@ function renderInstructions() {
       <div class="instruction"><strong>06 · Salvamento local</strong><p>As respostas da tentativa em andamento são guardadas no navegador. Caso feche o aplicativo, poderá retomá-la enquanto o prazo não tiver terminado.</p></div>
       <div class="instruction"><strong>07 · Relatório final</strong><p>Ao finalizar, veja a nota, acertos, erros, questões em branco, desempenho por área e correção comentada com justificativas.</p></div>
       <div class="instruction"><strong>08 · Privacidade</strong><p>Nome, matrícula e histórico permanecem no armazenamento local deste navegador. Para transferir relatórios, use o botão de baixar TXT.</p></div>
-    </div><p class="small-note" style="margin-top:18px">Dica: abra e instale o aplicativo enquanto estiver conectado à internet. Depois que os arquivos forem armazenados em cache, o simulado poderá ser aberto offline.</p></section>`;
+      <div class="instruction"><strong>09 · Efeitos sonoros</strong><p>Ative o botão de som no cabeçalho. A trilha toca no menu inicial e para ao iniciar ou retomar a prova. Respostas corretas e incorretas recebem sinais distintos; o relatório final recebe uma vinheta conforme o desempenho. O volume pode ser ajustado no menu.</p></div>
+    </div><p class="small-note" style="margin-top:18px">Faixas do resultado: abaixo de 50% – vinheta de revisão; de 50% a 70% – parabéns moderado; acima de 70% – celebração. O valor de exatamente 50% foi incluído na faixa intermediária para não deixar uma nota sem classificação. Dica: abra e instale o aplicativo enquanto estiver conectado à internet. Depois que os arquivos forem armazenados em cache, o simulado poderá ser aberto offline.</p></section>`;
 }
 
 function render() {
@@ -397,6 +537,9 @@ function render() {
   } else {
     renderExam();
   }
+  updateSoundUI();
+  if (state.view === 'home') startOpeningMusic();
+  else stopOpeningMusic();
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
@@ -447,7 +590,11 @@ root.addEventListener('click', event => {
   if (action === 'answer' && state.view === 'exam') {
     const selected = Number(control.dataset.option);
     if (selected >= 0 && selected < 4) {
-      state.attempt.questions[state.questionIndex].answer = selected;
+      const currentQuestion = state.attempt.questions[state.questionIndex];
+      if (currentQuestion.answer !== selected) {
+        playAnswerSound(Boolean(currentQuestion.options[selected].correct));
+      }
+      currentQuestion.answer = selected;
       persistAttempt(); render();
     }
   } else if (action === 'clear-answer' && state.view === 'exam') {
@@ -484,6 +631,48 @@ root.addEventListener('click', event => {
     if (item) { state.result = item; state.view = 'result'; render(); }
   } else if (action === 'clear-history') {
     if (window.confirm('Apagar todos os relatórios salvos neste aparelho?')) { safeWrite(STORAGE.history, []); render(); showToast('Histórico apagado.'); }
+  }
+});
+
+if (soundButton) {
+  soundButton.addEventListener('click', async () => {
+    // A primeira interação apenas desbloqueia o áudio e ativa a preferência.
+    // Interações seguintes alternam entre som ligado e desligado.
+    if (!audioUnlocked) {
+      soundPrefs.enabled = true;
+      const unlocked = await unlockAudio();
+      if (!unlocked) {
+        showToast('Este navegador não disponibilizou o áudio. Verifique as permissões de som.');
+        return;
+      }
+      saveSoundPrefs();
+      updateSoundUI();
+      if (state.view === 'home') startOpeningMusic();
+      showToast('Trilha sonora e efeitos ativados.');
+      return;
+    }
+    soundPrefs.enabled = !soundPrefs.enabled;
+    saveSoundPrefs();
+    if (soundPrefs.enabled) {
+      if (state.view === 'home') startOpeningMusic();
+      showToast('Sons ativados.');
+    } else {
+      stopOpeningMusic();
+      showToast('Sons desativados.');
+    }
+    updateSoundUI();
+  });
+}
+
+root.addEventListener('input', event => {
+  if (event.target.id === 'soundVolume') {
+    soundPrefs.volume = Math.max(0, Math.min(1, Number(event.target.value) / 100));
+    if (masterGain && audioContext) {
+      masterGain.gain.setTargetAtTime(soundPrefs.volume, audioContext.currentTime, 0.04);
+    }
+    const value = document.getElementById('soundVolumeValue');
+    if (value) value.textContent = `${Math.round(soundPrefs.volume * 100)}%`;
+    saveSoundPrefs();
   }
 });
 

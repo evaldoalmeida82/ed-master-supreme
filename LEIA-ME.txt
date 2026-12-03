@@ -7,6 +7,7 @@ O QUE ESTA PASTA CONTEM
 - app.js: lógica do simulado e banco de 100 questões.
 - manifest.webmanifest: identificação e configurações da PWA.
 - service-worker.js: cache dos arquivos para funcionamento offline.
+- Áudio: efeitos sintetizados via Web Audio API, sem arquivos de som externos.
 - icons/: ícones usados na instalação.
 
 REGRAS DO SIMULADO
@@ -18,6 +19,10 @@ REGRAS DO SIMULADO
 - Tempo limite de 60 minutos.
 - Relatório com nota, acertos, erros, respostas em branco, análise por área e correção comentada.
 - Histórico e tentativa em andamento salvos localmente no navegador.
+- Trilha musical no menu inicial, efeitos de acerto/erro e vinheta de resultado.
+- Controle geral liga/desliga e volume ajustável, com preferência salva no aparelho.
+- A primeira ativação do áudio exige toque no botão “Ativar som”, pois navegadores móveis bloqueiam reprodução automática.
+- Faixas de resultado: abaixo de 50% (vinheta de revisão); 50% a 70% (parabéns moderado); acima de 70% (celebração). Exatamente 50% entra na faixa intermediária.
 
 IMPORTANTE: COMO ABRIR E INSTALAR
 1. Extraia o arquivo ZIP mantendo a estrutura das pastas.
@@ -44,6 +49,6 @@ Use o botão de baixar relatório TXT para guardar uma cópia fora do aplicativo
 OBSERVAÇÃO SOBRE DADOS E ATUALIZAÇÕES
 O banco de questões está incorporado no app.js. Para atualizar o banco ou o código,
 será necessário substituir os arquivos publicados. A versão atual do service worker
-usa o cache ed-master-supreme-v1.
+usa o cache ed-master-supreme-v2-audio. Essa versão atualiza os arquivos e ativa os novos efeitos sonoros.
 
 ED MASTER SUPREME | Licenciatura em Computação | UFRPE / UAEADTec

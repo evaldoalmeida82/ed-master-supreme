@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'ed-master-supreme-v1';
+const CACHE_NAME = 'ed-master-supreme-v2-audio';
 const APP_SHELL = [
   './',
   './index.html',
