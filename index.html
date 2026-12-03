@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1f3a">
+  <meta name="description" content="Simulador de Estrutura de Dados com 100 questões, provas aleatórias e correção comentada.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ED Master Supreme">
+  <title>ED Master Supreme</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="ED Master Supreme - início">
+      <span class="brand-mark">ED</span>
+      <span class="brand-copy"><strong>MASTER SUPREME</strong><small>ESTRUTURA DE DADOS</small></span>
+    </a>
+    <div class="top-actions">
+      <span id="connectionBadge" class="connection-badge"><i></i><span>Verificando</span></span>
+      <button id="installButton" class="install-button" type="button" hidden>＋ Instalar</button>
+    </div>
+  </header>
+
+  <main id="app" class="app-shell" aria-live="polite">
+    <section class="loading-card">
+      <div class="loader"></div>
+      <p>Preparando seu ambiente de estudos...</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>ED MASTER SUPREME</span><span>Licenciatura em Computação · UFRPE</span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js" defer></script>
+</body>
+</html>

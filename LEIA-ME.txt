@@ -1,0 +1,49 @@
+ED MASTER SUPREME - PWA DE ESTRUTURA DE DADOS
+============================================================
+
+O QUE ESTA PASTA CONTEM
+- index.html: tela principal do aplicativo.
+- styles.css: interface responsiva para celular, tablet e computador.
+- app.js: lógica do simulado e banco de 100 questões.
+- manifest.webmanifest: identificação e configurações da PWA.
+- service-worker.js: cache dos arquivos para funcionamento offline.
+- icons/: ícones usados na instalação.
+
+REGRAS DO SIMULADO
+- Banco com 100 questões, distribuídas em 11 áreas temáticas.
+- 20 questões sorteadas sem repetição em cada tentativa.
+- 4 alternativas por questão, embaralhadas de forma independente.
+- A alternativa correta acompanha o texto da opção e pode mudar de letra.
+- Cada questão vale 0,50 ponto; nota máxima 10,00.
+- Tempo limite de 60 minutos.
+- Relatório com nota, acertos, erros, respostas em branco, análise por área e correção comentada.
+- Histórico e tentativa em andamento salvos localmente no navegador.
+
+IMPORTANTE: COMO ABRIR E INSTALAR
+1. Extraia o arquivo ZIP mantendo a estrutura das pastas.
+2. Publique o conteúdo desta pasta em uma hospedagem estática com HTTPS.
+   Exemplos de hospedagem estática: GitHub Pages, Netlify ou Vercel.
+3. No Android, abra o endereço publicado usando o Chrome.
+4. Use a opção "Instalar app" ou "Adicionar à tela inicial" no menu do navegador.
+5. Abra o ícone instalado uma vez com internet para que os arquivos do aplicativo sejam armazenados em cache.
+6. Depois disso, o aplicativo poderá ser aberto sem conexão e as tentativas serão guardadas no aparelho.
+
+TESTE LOCAL NO COMPUTADOR
+- Abra um terminal dentro desta pasta.
+- Execute: python -m http.server 8080
+- No próprio computador, acesse: http://localhost:8080
+- O teste por localhost permite validar a aplicação e o service worker.
+- Para instalar no Android, publique em HTTPS; abrir index.html diretamente como arquivo (file://) não habilita o service worker.
+
+PRIVACIDADE E ARMAZENAMENTO
+O aplicativo não possui servidor, conta online ou sincronização. Nome, matrícula,
+tentativa em andamento e histórico ficam no armazenamento local do navegador.
+Limpar os dados do navegador pode apagar os relatórios e a tentativa salva.
+Use o botão de baixar relatório TXT para guardar uma cópia fora do aplicativo.
+
+OBSERVAÇÃO SOBRE DADOS E ATUALIZAÇÕES
+O banco de questões está incorporado no app.js. Para atualizar o banco ou o código,
+será necessário substituir os arquivos publicados. A versão atual do service worker
+usa o cache ed-master-supreme-v1.
+
+ED MASTER SUPREME | Licenciatura em Computação | UFRPE / UAEADTec
