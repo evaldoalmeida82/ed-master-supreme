@@ -52,3 +52,20 @@ será necessário substituir os arquivos publicados. A versão atual do service 
 usa o cache ed-master-supreme-v2-audio. Essa versão atualiza os arquivos e ativa os novos efeitos sonoros.
 
 ED MASTER SUPREME | Licenciatura em Computação | UFRPE / UAEADTec
+
+
+ATUALIZACAO V3 - SOM LIGADO POR PADRAO
+- A preferencia de som inicia habilitada por padrao.
+- O navegador Android/Chrome bloqueia audio audivel ate a primeira interacao do usuario.
+- O primeiro toque ou tecla na pagina libera o audio e inicia a trilha no menu.
+- O botao "Som ligado" permite desativar; depois, pode reativar quando desejar.
+- Para publicar, substitua os arquivos antigos pelos arquivos desta pasta no repositorio GitHub Pages.
+- O Service Worker usa o cache ed-master-supreme-v3-autosound.
+
+
+ATUALIZACAO V4 - ACENTUACAO DO BANCO DE QUESTOES
+- Enunciados, alternativas e explicacoes foram revisados com acentuacao ortografica em portugues brasileiro.
+- Foram preservados os 100 IDs, as areas tematicas, os quatro textos de alternativa e os indices de gabarito.
+- A logica de sorteio, embaralhamento e efeitos sonoros permanece inalterada.
+- O cache do Service Worker foi atualizado para ed-master-supreme-v4-acentos.
+- Para publicar, substitua os arquivos anteriores pelos arquivos desta pasta no repositorio GitHub Pages.
