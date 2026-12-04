@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'ed-master-supreme-v4-accentos';
+const CACHE_NAME = 'ed-master-supreme-v6-relatorio-pdf';
 const APP_SHELL = [
   './',
   './index.html',

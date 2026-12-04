@@ -44,7 +44,7 @@ PRIVACIDADE E ARMAZENAMENTO
 O aplicativo não possui servidor, conta online ou sincronização. Nome, matrícula,
 tentativa em andamento e histórico ficam no armazenamento local do navegador.
 Limpar os dados do navegador pode apagar os relatórios e a tentativa salva.
-Use o botão de baixar relatório TXT para guardar uma cópia fora do aplicativo.
+Use o botão de baixar relatório PDF para guardar uma cópia fora do aplicativo.
 
 OBSERVAÇÃO SOBRE DADOS E ATUALIZAÇÕES
 O banco de questões está incorporado no app.js. Para atualizar o banco ou o código,
@@ -69,3 +69,15 @@ ATUALIZACAO V4 - ACENTUACAO DO BANCO DE QUESTOES
 - A logica de sorteio, embaralhamento e efeitos sonoros permanece inalterada.
 - O cache do Service Worker foi atualizado para ed-master-supreme-v4-acentos.
 - Para publicar, substitua os arquivos anteriores pelos arquivos desta pasta no repositorio GitHub Pages.
+
+
+ATUALIZACAO V5 - FEEDBACK SONORO APOS CONFIRMACAO
+- Ao selecionar uma alternativa, nenhum som de acerto/erro é reproduzido.
+- O feedback sonoro da questão é emitido somente quando o aluno clica em "Avançar".
+- Se o aluno alterar a alternativa antes de avançar, o som considera apenas a resposta final selecionada.
+- Questões deixadas em branco não emitem som individual ao avançar.
+- O cache do Service Worker foi atualizado para ed-master-supreme-v5-feedback-confirmado.
+
+
+EXPORTAÇÃO DO RELATÓRIO EM PDF (V6)
+Ao concluir a avaliação, toque em “Gerar relatório PDF”. O relatório será aberto em uma nova janela, com identificação do aluno, nota, desempenho por área e gabarito comentado. Na tela de impressão do Android/Chrome, escolha “Salvar como PDF”. Se a janela não abrir, permita pop-ups para o aplicativo/site.

@@ -491,7 +491,7 @@ function renderResult() {
       </div>
       ${r.expired ? '<p style="color:var(--amber);font-size:11px;margin:15px 0 0">Tempo esgotado: a prova foi encerrada automaticamente.</p>' : ''}
     </section>
-    <div class="button-row" style="margin:14px 0"><button class="btn btn-primary" data-action="download-report">↓ Baixar relatório TXT</button><button class="btn btn-secondary" data-action="new-attempt">Novo simulado</button><button class="btn btn-ghost" data-action="home">Menu principal</button></div>
+    <div class="button-row" style="margin:14px 0"><button class="btn btn-primary" data-action="download-report">↓ Gerar relatório PDF</button><button class="btn btn-secondary" data-action="new-attempt">Novo simulado</button><button class="btn btn-ghost" data-action="home">Menu principal</button></div>
     <div class="result-layout">
       <section class="panel"><div class="eyebrow">Análise de desempenho</div><h2>Resultado por área</h2><p class="panel-lead">Percentual de acertos nas questões sorteadas de cada conteúdo.</p><div class="area-list">${areasHTML}</div></section>
       <section class="panel"><div class="eyebrow">Desempenho geral</div><h2>Resumo da tentativa</h2><p class="panel-lead">${r.answeredCount} questões respondidas de um total de 20.</p>
@@ -524,7 +524,7 @@ function renderInstructions() {
       <div class="instruction"><strong>05 · Navegação</strong><p>Você pode avançar, voltar e usar o quadro numerado para navegar. Também pode deixar uma questão em branco e retornar a ela antes de finalizar.</p></div>
       <div class="instruction"><strong>06 · Salvamento local</strong><p>As respostas da tentativa em andamento são guardadas no navegador. Caso feche o aplicativo, poderá retomá-la enquanto o prazo não tiver terminado.</p></div>
       <div class="instruction"><strong>07 · Relatório final</strong><p>Ao finalizar, veja a nota, acertos, erros, questões em branco, desempenho por área e correção comentada com justificativas.</p></div>
-      <div class="instruction"><strong>08 · Privacidade</strong><p>Nome, matrícula e histórico permanecem no armazenamento local deste navegador. Para transferir relatórios, use o botão de baixar TXT.</p></div>
+      <div class="instruction"><strong>08 · Privacidade</strong><p>Nome, matrícula e histórico permanecem no armazenamento local deste navegador. Para transferir relatórios, use o botão de gerar PDF.</p></div>
       <div class="instruction"><strong>09 · Efeitos sonoros</strong><p>O som começa habilitado por padrão. Por segurança, navegadores móveis liberam áudio somente após a primeira interação do aluno; qualquer toque na tela libera a trilha. O botão no cabeçalho permite desligar ou ligar os sons. A trilha toca no menu inicial e para ao iniciar ou retomar a prova. Respostas corretas e incorretas recebem sinais distintos; o relatório final recebe uma vinheta conforme o desempenho. O volume pode ser ajustado no menu.</p></div>
     </div><p class="small-note" style="margin-top:18px">Faixas do resultado: abaixo de 50% – vinheta de revisão; de 50% a 70% – parabéns moderado; acima de 70% – celebração. O valor de exatamente 50% foi incluído na faixa intermediária para não deixar uma nota sem classificação. Dica: abra e instale o aplicativo enquanto estiver conectado à internet. Depois que os arquivos forem armazenados em cache, o simulado poderá ser aberto offline.</p></section>`;
 }
@@ -547,34 +547,48 @@ function render() {
 }
 
 function downloadReport(r) {
-  const lines = [
-    'ED MASTER SUPREME - SIMULADO DE ESTRUTURA DE DADOS',
-    'UFRPE / UAEADTec - Licenciatura em Computação',
-    '='.repeat(68),
-    `Aluno: ${r.name}`,
-    `Matrícula: ${r.registration || 'Não informada'}`,
-    `Data: ${formatDate(r.completedAt)}`,
-    `Tempo utilizado: ${formatDuration(r.elapsedSeconds)}`,
-    `Nota: ${formatScore(r.score)} / 10,00`,
-    `Acertos: ${r.correctCount} | Erros: ${r.wrongCount} | Em branco: ${r.blankCount}`,
-    `Percentual de acertos: ${Math.round(r.correctCount / TOTAL_QUESTIONS * 100)}%`,
-    '='.repeat(68), '', 'DESEMPENHO POR ÁREA'
-  ];
-  r.areaStats.forEach(a => lines.push(`${a.name}: ${a.correct}/${a.total} acertos`));
-  lines.push('', '='.repeat(68), 'GABARITO COMENTADO', '='.repeat(68));
-  r.questions.forEach((q, i) => {
-    const chosen = q.answered ? `${'ABCD'[q.answer]}) ${q.options[q.answer].text}` : 'Em branco';
-    const correct = `${'ABCD'[q.correctIndex]}) ${q.options[q.correctIndex].text}`;
-    lines.push('', `QUESTÃO ${i + 1} - BANCO #${q.id}`, q.question, `Sua resposta: ${chosen}`, `Resposta correta: ${correct}`, `Resultado: ${q.correct ? 'ACERTO' : q.answered ? 'ERRO' : 'EM BRANCO'}`, `Comentário: ${q.explanation}`);
-  });
-  lines.push('', '='.repeat(68), 'Fim do relatório. Bons estudos!');
-  const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `Relatorio_ED_Master_Supreme_${(r.name || 'aluno').replace(/[^\p{L}\p{N}-]+/gu, '_')}_${new Date(r.completedAt).toISOString().slice(0,10)}.txt`;
-  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-  showToast('Relatório TXT preparado para salvar.');
+  const safeName = (r.name || 'aluno').replace(/[^\p{L}\p{N}-]+/gu, '_');
+  const dateLabel = formatDate(r.completedAt);
+  const areaRows = r.areaStats.map(a => `
+    <tr><td>${escapeHTML(a.name)}</td><td>${a.correct}/${a.total}</td><td>${a.total ? Math.round(a.correct / a.total * 100) : 0}%</td></tr>`).join('');
+  const questionBlocks = r.questions.map((q, i) => {
+    const chosen = q.answered ? `${'ABCD'[q.answer]}) ${escapeHTML(q.options[q.answer].text)}` : 'Em branco';
+    const correct = `${'ABCD'[q.correctIndex]}) ${escapeHTML(q.options[q.correctIndex].text)}`;
+    const status = q.correct ? 'ACERTO' : q.answered ? 'ERRO' : 'EM BRANCO';
+    const options = q.options.map((op, j) => {
+      const selected = q.answer === j;
+      const mark = op.correct ? ' ✓ Resposta correta' : selected ? ' — Sua resposta' : '';
+      return `<li class="${op.correct ? 'right' : selected ? 'chosen' : ''}">${'ABCD'[j]}) ${escapeHTML(op.text)}${mark}</li>`;
+    }).join('');
+    return `<article class="question">
+      <div class="qhead"><strong>QUESTÃO ${String(i + 1).padStart(2, '0')} · BANCO #${q.id}</strong><span class="status ${q.correct ? 'good' : q.answered ? 'bad' : 'blank'}">${status}</span></div>
+      <p class="area">${escapeHTML(q.areaName || '')}</p><p class="statement">${escapeHTML(q.question)}</p>
+      <ul>${options}</ul>
+      <div class="feedback"><strong>Sua resposta:</strong> ${chosen}<br><strong>Gabarito:</strong> ${correct}<br><strong>Comentário:</strong> ${escapeHTML(q.explanation)}</div>
+    </article>`;
+  }).join('');
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relatorio_ED_Master_Supreme_${safeName}</title>
+  <style>
+  *{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#17263b;margin:0;background:#eef2f7;font-size:12px;line-height:1.45}.page{max-width:900px;margin:24px auto;padding:34px;background:#fff;box-shadow:0 3px 18px #14243a18}.brand{border-bottom:3px solid #c49a43;padding-bottom:15px;margin-bottom:22px}.brand h1{font-size:22px;letter-spacing:1.5px;margin:0;color:#102b4c}.brand p{margin:3px 0;color:#65748a}.eyebrow{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#a17b2d;font-weight:bold}.student{display:grid;grid-template-columns:1fr 1fr;gap:8px 22px;margin:16px 0 22px}.student div{border-bottom:1px solid #e2e8f0;padding:7px 0}.student strong{display:block;color:#64748b;font-size:10px;text-transform:uppercase}.score{display:flex;align-items:center;gap:20px;background:#102b4c;color:white;padding:18px 20px;border-radius:8px;margin:18px 0}.score b{font-size:34px;color:#f3d48c}.score small{display:block;color:#dce5ef}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 24px}.metric{border:1px solid #dce3eb;border-radius:6px;padding:10px}.metric b{display:block;font-size:19px;color:#102b4c}.metric span{color:#64748b}.section{margin-top:24px;break-inside:avoid}.section h2{font-size:16px;color:#102b4c;border-bottom:1px solid #d9e1ea;padding-bottom:7px}.performance{color:#526176;margin:0 0 8px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid #e4e9ef}th{background:#f1f5f9;color:#334155}.question{border:1px solid #dce3eb;border-radius:6px;padding:13px;margin:12px 0;break-inside:avoid}.qhead{display:flex;justify-content:space-between;gap:10px;color:#102b4c}.status{font-size:9px;font-weight:bold;letter-spacing:.7px}.good{color:#16804a}.bad{color:#b42318}.blank{color:#9a6700}.area{font-size:10px;color:#8a6b2b;margin:5px 0}.statement{font-weight:bold;margin:7px 0}.question ul{list-style:none;padding:0;margin:8px 0}.question li{padding:4px 7px;border-radius:3px;margin:3px 0}.question li.right{background:#eaf6ef;color:#17643c}.question li.chosen{background:#fff0ed;color:#a52b20}.feedback{background:#f5f7fa;border-left:3px solid #c49a43;padding:8px;margin-top:8px;color:#435168}.footer{margin-top:28px;padding-top:10px;border-top:1px solid #dce3eb;color:#718096;text-align:center;font-size:10px}.actions{max-width:900px;margin:14px auto;text-align:center}.actions button{background:#102b4c;color:#fff;border:0;border-radius:6px;padding:12px 20px;font-weight:bold;font-size:14px;cursor:pointer}.hint{font-size:11px;color:#526176;margin-top:8px}
+  @media(max-width:600px){.page{margin:0;padding:20px}.student{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}}
+  @media print{body{background:#fff;font-size:10.5px}.page{max-width:none;margin:0;padding:0;box-shadow:none}.actions{display:none}.section,.question{break-inside:avoid}h2{break-after:avoid}.question{page-break-inside:avoid}@page{size:A4;margin:14mm}}
+  </style></head><body><div class="actions"><button onclick="window.print()">Salvar / imprimir como PDF</button><div class="hint">Na tela de impressão do Android, selecione “Salvar como PDF”.</div></div>
+  <main class="page"><header class="brand"><div class="eyebrow">Relatório individual de avaliação</div><h1>ED MASTER SUPREME</h1><p>Simulado de Estrutura de Dados · UFRPE / UAEADTec · Licenciatura em Computação</p></header>
+  <section><div class="eyebrow">Identificação do estudante</div><div class="student"><div><strong>Aluno</strong>${escapeHTML(r.name)}</div><div><strong>Matrícula</strong>${escapeHTML(r.registration || 'Não informada')}</div><div><strong>Data da avaliação</strong>${escapeHTML(dateLabel)}</div><div><strong>Tempo utilizado</strong>${escapeHTML(formatDuration(r.elapsedSeconds))}</div></div></section>
+  <section class="score"><div><div class="eyebrow" style="color:#f3d48c">Nota final</div><b>${formatScore(r.score)} <small style="display:inline;font-size:14px">/ 10,00</small></b></div><div>${r.score >= 9 ? 'Excelente desempenho!' : r.score >= 7 ? 'Muito bom! Continue assim.' : r.score >= 5 ? 'Bom resultado. Revise os pontos de atenção.' : 'Continue praticando. A revisão comentada ajudará.'}</div></section>
+  <div class="metrics"><div class="metric"><b>${r.correctCount}</b><span>Acertos</span></div><div class="metric"><b>${r.wrongCount}</b><span>Erros</span></div><div class="metric"><b>${r.blankCount}</b><span>Em branco</span></div><div class="metric"><b>${Math.round(r.correctCount / TOTAL_QUESTIONS * 100)}%</b><span>Percentual de acertos</span></div></div>
+  <section class="section"><h2>Desempenho por área</h2><table><thead><tr><th>Conteúdo</th><th>Acertos</th><th>Percentual</th></tr></thead><tbody>${areaRows}</tbody></table></section>
+  <section class="section"><h2>Gabarito comentado · 20 questões</h2><p class="performance">Cada questão apresenta a alternativa selecionada, a resposta correta e a justificativa correspondente.</p>${questionBlocks}</section>
+  <footer class="footer">ED MASTER SUPREME · Relatório gerado localmente no dispositivo do estudante<br>Fim do relatório · Bons estudos!</footer></main></body></html>`;
+  const reportWindow = window.open('', '_blank');
+  if (!reportWindow) {
+    showToast('O navegador bloqueou a janela do relatório. Permita pop-ups e tente novamente.');
+    return;
+  }
+  reportWindow.document.open();
+  reportWindow.document.write(html);
+  reportWindow.document.close();
+  showToast('Relatório preparado. Use “Salvar como PDF” na tela de impressão.');
 }
 
 // Navegadores móveis bloqueiam áudio audível até a primeira interação do usuário.
@@ -610,9 +624,7 @@ root.addEventListener('click', event => {
     const selected = Number(control.dataset.option);
     if (selected >= 0 && selected < 4) {
       const currentQuestion = state.attempt.questions[state.questionIndex];
-      if (currentQuestion.answer !== selected) {
-        playAnswerSound(Boolean(currentQuestion.options[selected].correct));
-      }
+      // O feedback sonoro só será emitido ao avançar, após a resposta ficar confirmada.
       currentQuestion.answer = selected;
       persistAttempt(); render();
     }
@@ -621,6 +633,10 @@ root.addEventListener('click', event => {
   } else if (action === 'previous' && state.view === 'exam' && state.questionIndex > 0) {
     state.questionIndex--; persistAttempt(); render();
   } else if (action === 'next' && state.view === 'exam' && state.questionIndex < TOTAL_QUESTIONS - 1) {
+    const confirmedQuestion = state.attempt.questions[state.questionIndex];
+    if (confirmedQuestion.answer !== null && confirmedQuestion.answer !== undefined) {
+      playAnswerSound(Boolean(confirmedQuestion.options[confirmedQuestion.answer].correct));
+    }
     state.questionIndex++; persistAttempt(); render();
   } else if (action === 'go-question' && state.view === 'exam') {
     const idx = Number(control.dataset.index);
